@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HyperGames - Elemental Duo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07101f;color:#fff;font-family:Arial,sans-serif;text-align:center}
+h1{margin:10px 0 4px;font-size:28px}.bar{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:8px}
+.bar span,.bar button{background:#18263a;color:#fff;border:1px solid #42546d;border-radius:8px;padding:8px 11px}
+button{cursor:pointer;font-weight:700}.game{position:relative;width:min(1000px,96vw);height:590px;margin:auto;overflow:hidden;border:4px solid #52657e;border-radius:12px;background:linear-gradient(#162a55,#091323)}
+.platform{position:absolute;background:linear-gradient(#c9852b 0%,#8b5318 45%,#5d350f 100%);border:3px solid #342006;border-radius:8px;box-shadow:0 5px 0 #120d07, inset 0 3px 0 #f3b957}
+.platform:after{content:"";position:absolute;left:8px;right:8px;top:5px;height:3px;border-radius:3px;background:#fff4;box-shadow:30px 0 #fff2,70px 0 #fff2}
+.water{position:absolute;background:linear-gradient(#9bf0ff,#24b7ef 45%,#0867a7);border-top:4px solid #e9fdff;box-shadow:0 -4px 18px #20cfff,inset 0 5px 0 #fff5}
+.fire{position:absolute;background:linear-gradient(#fffbd0,#ffe45b 22%,#ff9f1c 55%,#e33416);border-radius:55% 55% 18% 18%;box-shadow:0 0 22px #ff7417,inset 0 4px 7px #fff}
+.spike{position:absolute;background:#cbd5e1;clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 2px 2px #000)}
+.gem{position:absolute;width:22px;height:22px;transform:rotate(45deg);border:2px solid #fff;border-radius:4px;box-shadow:0 0 14px #fff, inset 2px 2px 4px #fff9;animation:gemFloat .8s infinite alternate}
+@keyframes gemFloat{to{transform:rotate(45deg) translate(0,-4px)}}
+.gem.blue{background:#22d3ee}.gem.red{background:#fb7185}
+.switch{position:absolute;width:30px;height:15px;border-radius:8px;border:3px solid #fff;background:#ef4444}
+.switch.on{background:#22c55e}
+.door{position:absolute;width:52px;height:78px;border:4px solid #fff;border-radius:12px 12px 5px 5px;z-index:3;box-shadow:0 0 12px #fff8,inset 0 0 14px #0008;overflow:visible}
+.door:before{content:"";position:absolute;left:8px;right:8px;top:8px;height:58px;border-radius:8px;background:repeating-linear-gradient(to bottom,#d6d6d6 0 5px,#70451d 5px 10px);opacity:0;transform:translateY(8px);transition:.3s}
+.door.open:before{opacity:1;transform:translateY(-2px)}
+.door.open{background:#1118;box-shadow:0 0 24px #fff, inset 0 0 22px #fff5}
+.door:after{content:"↑";position:absolute;left:0;right:0;bottom:6px;font-size:25px;font-weight:bold;color:#fff;text-shadow:0 0 8px #fff}.door{transform-origin:bottom center}
+#blueDoor{background:#0369a1}#redDoor{background:#c2410c}
+.player{position:absolute;width:40px;height:51px;border-radius:14px 14px 10px 10px;z-index:5;box-shadow:inset 0 5px 10px #fff8,0 6px 10px #000b;transition:filter .15s}
+.player:after{content:"";position:absolute;left:7px;right:7px;bottom:5px;height:5px;border-radius:50%;background:#0003}
+.player:before{content:"";position:absolute;left:8px;top:8px;width:6px;height:6px;background:#fff;border-radius:50%;box-shadow:14px 0 #fff}
+.player.running:after{content:"";position:absolute;width:18px;height:8px;left:-12px;top:28px;border-radius:50%;border:4px solid #fff;border-right:0;transform:rotate(-18deg);opacity:.9}
+.player.running{animation:runBounce .16s infinite alternate}
+.door.activeDoor{animation:doorGlow .45s ease-in-out 2}
+@keyframes doorGlow{0%,100%{transform:scale(1)}50%{transform:scale(1.08);filter:brightness(1.6)}}
+@keyframes runBounce{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-2px) rotate(2deg)}}
+#blue{background:linear-gradient(#7dd3fc,#0284c7);border:3px solid #e0f2fe}
+#red{background:linear-gradient(#fdba74,#ea580c);border:3px solid #fff7ed}
+.overlay{position:absolute;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:30}
+.panel{background:#111827;border:2px solid #64748b;border-radius:16px;padding:24px;min-width:290px;box-shadow:0 15px 50px #000}
+.panel button{margin:5px;padding:11px 16px;border:0;border-radius:8px}
+.help{font-size:13px;color:#cbd5e1;margin:7px}
+</style>
+</head>
+<body>
+<h1>🔥💧 <span style="text-shadow:0 0 12px #60d9ff">Elemental Duo</span> — HyperGames</h1>
+<div class="bar">
+<span>Nivel <b id="lvl">1</b>/10</span><span>💎 <b id="score">0</b></span>
+<span>💧 WASD</span><span>🔥 Flechas</span>
+<button onclick="pauseGame()">⏸ Pausa</button><button onclick="restart()">🔄 Reiniciar</button>
+</div>
+<div id="game" class="game"></div>
+<div class="help">Trabajen juntos: cada personaje debe llegar a su puerta. Los interruptores abren el paso.</div>
+
+<div id="overlay" class="overlay"><div class="panel">
+<h2 id="ot">⏸ Juego pausado</h2><p id="ox">El juego está detenido.</p>
+<button id="main" onclick="resume()">▶ Continuar</button>
+<button onclick="restart()">🔄 Reiniciar nivel</button>
+</div></div>
+
+<script>
+const game=document.getElementById("game"),overlay=document.getElementById("overlay"),
+ot=document.getElementById("ot"),ox=document.getElementById("ox"),main=document.getElementById("main");
+const lvl=document.getElementById("lvl"),scoreEl=document.getElementById("score");
+const keys={};let paused=false,dead=false,levelChanging=false,level=1,score=0,blue,red,bp,rp,items=[],switches=[],doors=[],raf;
+
+const levels=[
+{water:[[410,0,75,35]],fire:[[735,0,70,35]],spikes:[[470,35,45,25]],
+plats:[[0,0,1000,35],[60,105,230,25],[330,175,190,25],[560,245,210,25],[700,330,190,25],[500,405,180,25],[720,480,180,25]],
+gems:[[105,140,'blue'],[375,210,'blue'],[760,365,'red'],[555,440,'red'],[760,515,'red'],[170,140,'blue']],
+doors:[[285,140,'blue'],[850,365,'red']]},
+
+{water:[[220,0,75,35]],fire:[[650,0,75,35]],spikes:[[380,35,42,25],[790,35,42,25]],
+plats:[[0,0,1000,35],[50,105,200,25],[270,175,200,25],[490,245,200,25],[700,315,190,25],[560,390,190,25],[330,465,200,25]],
+gems:[[95,140,'blue'],[315,210,'blue'],[535,280,'blue'],[745,350,'red'],[605,425,'red'],[390,500,'red']],
+doors:[[250,140,'blue'],[900,350,'red']]},
+
+{water:[[735,0,80,35]],fire:[[290,0,75,35]],spikes:[[520,35,45,25]],
+plats:[[0,0,1000,35],[90,100,200,25],[300,165,200,25],[510,230,200,25],[690,300,190,25],[520,375,200,25],[700,450,190,25]],
+gems:[[130,135,'blue'],[340,200,'blue'],[550,265,'blue'],[740,335,'red'],[570,410,'red'],[770,485,'red']],
+doors:[[290,135,'blue'],[900,335,'red']]},
+
+{water:[[455,0,75,35]],fire:[[100,0,75,35]],spikes:[[300,35,45,25],[690,35,45,25]],
+plats:[[0,0,1000,35],[70,105,210,25],[290,170,200,25],[500,235,200,25],[700,300,190,25],[480,375,210,25],[680,450,200,25]],
+gems:[[110,140,'blue'],[330,205,'blue'],[540,270,'blue'],[750,335,'red'],[530,410,'red'],[730,485,'red']],
+doors:[[250,140,'blue'],[900,335,'red']]},
+
+{water:[[145,0,75,35]],fire:[[750,0,75,35]],spikes:[[430,35,50,25]],
+plats:[[0,0,1000,35],[45,105,190,25],[260,165,190,25],[470,230,200,25],[680,295,200,25],[500,370,200,25],[700,445,200,25]],
+gems:[[85,140,'blue'],[300,200,'blue'],[510,265,'blue'],[730,330,'red'],[540,405,'red'],[750,480,'red']],
+doors:[[240,140,'blue'],[900,330,'red']]},
+
+{water:[[370,0,75,35]],fire:[[825,0,70,35]],spikes:[[230,35,50,25],[600,35,50,25]],
+plats:[[0,0,1000,35],[60,105,200,25],[280,165,200,25],[500,225,200,25],[720,290,180,25],[530,360,200,25],[720,435,190,25]],
+gems:[[100,140,'blue'],[320,200,'blue'],[540,260,'blue'],[770,325,'red'],[570,395,'red'],[770,470,'red']],
+doors:[[250,140,'blue'],[900,325,'red']]},
+
+{water:[[775,0,75,35]],fire:[[190,0,75,35]],spikes:[[450,35,45,25]],
+plats:[[0,0,1000,35],[70,105,200,25],[300,165,200,25],[520,225,200,25],[730,290,170,25],[550,360,200,25],[730,435,170,25]],
+gems:[[110,140,'blue'],[340,200,'blue'],[560,260,'blue'],[780,325,'red'],[590,395,'red'],[780,470,'red']],
+doors:[[270,140,'blue'],[900,325,'red']]},
+
+{water:[[515,0,75,35]],fire:[[80,0,75,35]],spikes:[[320,35,45,25],[750,35,45,25]],
+plats:[[0,0,1000,35],[180,105,190,25],[400,165,200,25],[620,225,200,25],[780,290,140,25],[570,360,200,25],[760,435,160,25]],
+gems:[[220,140,'blue'],[440,200,'blue'],[660,260,'blue'],[820,325,'red'],[610,395,'red'],[800,470,'red']],
+doors:[[390,140,'blue'],[920,325,'red']]},
+
+{water:[[255,0,75,35]],fire:[[670,0,80,35]],spikes:[[470,35,50,25]],
+plats:[[0,0,1000,35],[50,105,190,25],[270,165,210,25],[500,225,210,25],[720,290,190,25],[500,360,210,25],[700,435,210,25]],
+gems:[[90,140,'blue'],[310,200,'blue'],[540,260,'blue'],[770,325,'red'],[550,395,'red'],[760,470,'red']],
+doors:[[250,140,'blue'],[900,325,'red']]},
+
+{water:[[735,0,80,35]],fire:[[115,0,80,35]],spikes:[[370,35,45,25],[570,35,45,25]],
+plats:[[0,0,1000,35],[70,105,190,25],[280,165,190,25],[490,225,190,25],[700,290,190,25],[500,360,210,25],[700,435,220,25]],
+gems:[[110,140,'blue'],[320,200,'blue'],[530,260,'blue'],[750,325,'red'],[550,395,'red'],[770,470,'red']],
+doors:[[240,140,'blue'],[900,325,'red']]}
+];
+
+function el(cls,x,y,w,h,extra=""){
+ let e=document.createElement("div"); e.className=cls;
+ e.style.left=x+"px"; e.style.bottom=y+"px";
+ e.style.width=w+"px"; e.style.height=h+"px";
+ if(extra)e.classList.add(extra); game.appendChild(e); return e;
+}
+
+function build(){
+ game.innerHTML=""; items=[]; switches=[]; doors=[];
+ const L=levels[level-1];
+ L.plats.forEach(p=>el("platform",...p));
+ L.water.forEach(p=>el("water",...p));
+ L.fire.forEach(p=>el("fire",...p));
+ L.spikes.forEach(p=>el("spike",...p));
+
+ L.gems.forEach(g=>{
+   let e=el("gem",g[0],g[1],20,20,g[2]);
+   items.push({e,x:g[0],y:g[1],type:g[2],got:false});
+ });
+
+ const sw=el("switch",470,35,30,15);
+ switches.push({e:sw,x:470,y:35,on:false});
+
+ const doorData=L.doors;
+ function placeDoor(data,id){
+   let wantedX=data[0], wantedY=data[1];
+   // Find a real platform with enough room for the whole door AND
+   // at least ~70px of floor space in front of it.
+   let candidates=L.plats.filter(z=>z[2]>=145 && z[1]>=wantedY-120);
+   candidates.sort((a,b)=>Math.abs((a[0]+a[2]/2)-(wantedX+26))-Math.abs((b[0]+b[2]/2)-(wantedX+26)));
+
+   let z=candidates[0] || L.plats.find(z=>z[2]>=120) || L.plats[0];
+   let x=Math.max(z[0]+12, Math.min(wantedX, z[0]+z[2]-64));
+   // Door bottom is exactly the platform top: it is physically standing on it.
+   let y=z[1];
+
+   const d=el("door",x,y,52,78);
+   d.id=id;
+   d.dataset.platformX=z[0];
+   d.dataset.platformY=z[1];
+   d.dataset.platformW=z[2];
+   return d;
+ }
+ const bd=placeDoor(doorData[0],"blueDoor");
+ const rd=placeDoor(doorData[1],"redDoor");
+ doors=[bd,rd];
+
+ blue=el("player",80,35,38,49); blue.id="blue";
+ red=el("player",130,35,38,49); red.id="red";
+
+ bp={x:80,y:35,vx:0,vy:0,grounded:false,inDoor:false};
+ rp={x:130,y:35,vx:0,vy:0,grounded:false,inDoor:false};
+
+ lvl.textContent=level; scoreEl.textContent=score;
+ paused=false; dead=false; levelChanging=false; overlay.style.display="none";
+}
+
+/* Rectángulo de cada personaje */
+function rect(p){
+ return {left:p.x,right:p.x+38,bottom:p.y,top:p.y+49};
+}
+
+/* Colisión sólida: las plataformas realmente sostienen a los personajes. */
+function move(p,e,left,right,jump){
+ if(p.inDoor)return;
+ const oldBottom=p.y, oldTop=p.y+49, oldX=p.x;
+ p.vx=keys[left]?-4.2:keys[right]?4.2:0;
+
+ if(keys[jump] && p.grounded){
+   p.vy=15.5;                 // salto más alto y largo
+   p.grounded=false;
+ }
+
+ // Movimiento horizontal
+ p.x+=p.vx;
+ p.x=Math.max(0,Math.min(962,p.x));
+ e.classList.toggle("running", p.vx!==0);
+
+ // Movimiento vertical
+ p.vy-=0.72;
+ const newY=p.y+p.vy;
+
+ p.grounded=false;
+ const L=levels[level-1];
+
+ if(p.vy<=0){
+   // Cayendo: buscar la plataforma más cercana debajo de los pies.
+   let landingY=-Infinity;
+   for(const z of L.plats){
+     const zx=z[0], zy=z[1], zw=z[2], zh=z[3];
+     const horizontal=p.x+38>zx && p.x<zx+zw;
+     const crossed=oldBottom>=zy && newY<=zy;
+     if(horizontal && crossed && zy>landingY) landingY=zy;
+   }
+   if(landingY>-Infinity){
+     p.y=landingY;
+     p.vy=0;
+     p.grounded=true;
+   } else {
+     p.y=newY;
+   }
+ }else{
+   // Subiendo: impedir atravesar la parte inferior de una plataforma.
+   let ceiling=-Infinity;
+   for(const z of L.plats){
+     const zx=z[0], zy=z[1], zw=z[2], zh=z[3];
+     const horizontal=p.x+38>zx && p.x<zx+zw;
+     const crossed=oldTop<=zy && newY+49>=zy;
+     if(horizontal && crossed) ceiling=Math.max(ceiling,zy);
+   }
+   if(ceiling>-Infinity){
+     p.y=ceiling-49;
+     p.vy=0;
+   }else{
+     p.y=newY;
+   }
+ }
+
+ if(p.y<0){p.y=0;p.vy=0;p.grounded=true;}
+ e.style.left=p.x+"px"; e.style.bottom=p.y+"px";
+}
+
+/* Hitbox reducida: solo la parte central del personaje y no todo su sprite. */
+function hazardHit(p,type){
+ const L=levels[level-1];
+ const hit={left:p.x+8,right:p.x+30,bottom:p.y+4,top:p.y+44};
+
+ const zones=type==="blue"?L.fire:L.water;
+ for(const z of zones){
+   const zleft=z[0]+5,zright=z[0]+z[2]-5,zbottom=z[1]+3,ztop=z[1]+z[3]-3;
+   if(hit.right>zleft && hit.left<zright && hit.top>zbottom && hit.bottom<ztop)return true;
+ }
+ for(const z of L.spikes){
+   const zleft=z[0]+8,zright=z[0]+z[2]-8,zbottom=z[1]+3,ztop=z[1]+z[3]-4;
+   if(hit.right>zleft && hit.left<zright && hit.top>zbottom && hit.bottom<ztop)return true;
+ }
+ return false;
+}
+
+function collect(p,color){
+ items.forEach(i=>{
+   if(i.got || i.type!==color)return;
+   if(p.x+40>i.x && p.x<i.x+22 && p.y+49>i.y && p.y<i.y+20){
+     i.got=true;i.e.style.display="none";score++;scoreEl.textContent=score;
+   }
+ });
+}
+
+function updateSwitch(){
+ if(!switches.length)return;
+ const s=switches[0];
+ const close=(p)=>p.x+38>s.x-8&&p.x<s.x+38&&p.y<s.y+30&&p.y+49>s.y-5;
+ if(close(bp)||close(rp)){s.on=true;s.e.classList.add("on");}
+}
+
+/* Cada personaje tiene su propia puerta. */
+function atDoor(p,door){
+ const dr=door.getBoundingClientRect(), gr=game.getBoundingClientRect();
+ const x=dr.left-gr.left, y=gr.bottom-dr.bottom;
+ return p.x+30>x && p.x+8<x+48 && p.y+5<y+72 && p.y+44>y;
+}
+
+function enterDoor(p,e,door,color){
+  if(p.inDoor)return false;
+
+  const dr=door.getBoundingClientRect(), gr=game.getBoundingClientRect();
+  const dx=dr.left-gr.left, dy=gr.bottom-dr.bottom;
+
+  // The player must be standing on the same platform as the door.
+  const standingOnDoorPlatform=Math.abs(p.y-dy)<14;
+  const atEntrance=standingOnDoorPlatform && p.x+34>dx && p.x+6<dx+52;
+
+  if(!atEntrance)return false;
+
+  p.inDoor=true;
+  p.vx=0;p.vy=0;
+  e.classList.remove("running");
+  door.classList.add("open");
+
+  // First step: move the character into the doorway.
+  e.style.transition="left .25s ease, bottom .35s ease, transform .35s ease, opacity .35s ease";
+  e.style.left=(dx+6)+"px";
+  e.style.bottom=(dy+3)+"px";
+
+  // Second step: climb the visible stairs.
+  setTimeout(()=>{
+    e.style.transform="translateY(-32px) scale(.88)";
+  },320);
+
+  setTimeout(()=>{
+    e.style.transform="translateY(-62px) scale(.72)";
+    e.style.opacity="0";
+  },650);
+
+  return true;
+}
+
+function win(){
+  if(!switches[0].on)return;
+
+  enterDoor(bp,blue,doors[0],"blue");
+  enterDoor(rp,red,doors[1],"red");
+
+  // When both have entered their matching doors, load the next puzzle.
+  if(bp.inDoor && rp.inDoor && !dead && !levelChanging){
+    levelChanging=true;
+    paused=true;
+
+    setTimeout(()=>{
+      if(level<10){
+        level++;
+        levelChanging=false;
+        build();
+      }else{
+        levelChanging=false;
+        finish();
+      }
+    },1150);
+  }
+}
+
+function die(msg){
+ if(dead)return;
+ dead=true;paused=true;
+ ot.textContent="💥 ¡Nivel fallido!";
+ ox.textContent=msg+" Pulsa reiniciar para intentarlo otra vez.";
+ main.textContent="🔄 Reiniciar";
+ main.onclick=restart;
+ overlay.style.display="flex";
+}
+function finish(){
+ paused=true;ot.textContent="🏆 ¡Completaste los 10 niveles!";
+ ox.textContent="Terminaste el juego con "+score+" gemas.";
+ main.textContent="🔄 Volver al nivel 1";
+ main.onclick=()=>{level=1;score=0;build()};
+ overlay.style.display="flex";
+}
+function pauseGame(){
+ if(dead)return;
+ paused=true;ot.textContent="⏸ Juego pausado";
+ ox.textContent="El juego está detenido.";
+ main.textContent="▶ Continuar";main.onclick=resume;
+ overlay.style.display="flex";
+}
+function resume(){paused=false;overlay.style.display="none"}
+function restart(){build()}
+
+document.addEventListener("keydown",e=>{
+ keys[e.key]=true;
+ if(["ArrowUp","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();
+});
+document.addEventListener("keyup",e=>keys[e.key]=false);
+
+function loop(){
+ if(!paused&&!dead){
+   move(bp,blue,"a","d","w");
+   move(rp,red,"ArrowLeft","ArrowRight","ArrowUp");
+   collect(bp,"blue");collect(rp,"red");updateSwitch();
+
+   // Azul = agua: no puede tocar fuego.
+   if(hazardHit(bp,"blue"))die("💧 El personaje de agua tocó fuego o una trampa.");
+   // Rojo = fuego: no puede tocar agua.
+   else if(hazardHit(rp,"red"))die("🔥 El personaje de fuego tocó agua o una trampa.");
+
+   win();
+ }
+ raf=requestAnimationFrame(loop);
+}
+build();loop();
+</script>
+</body>
+</html>
